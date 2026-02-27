@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Дядя Саша VPN</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, 'SF Pro', 'Segoe UI', sans-serif;
+    background: #0a0a1a;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px;
+  }
+  .logo {
+    font-size: 48px;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 22px;
+    color: #a0a0ff;
+    margin-bottom: 4px;
+  }
+  .sub {
+    font-size: 13px;
+    color: #606080;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: #14142a;
+    border: 1px solid #1e1e3a;
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    max-width: 400px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 16px;
+    color: #b0b0ff;
+    margin-bottom: 12px;
+  }
+  .status {
+    text-align: center;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+  .status.loading { background: #1a1a30; color: #8080a0; }
+  .status.ready { background: #0f2a1a; color: #4ade80; border: 1px solid #1a4a2a; }
+  .status.error { background: #2a0f0f; color: #f87171; border: 1px solid #4a1a1a; }
+  .country-list {
+    list-style: none;
+    max-height: 350px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .country-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+    background: #1a1a32;
+    cursor: pointer;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .country-item:hover, .country-item:active {
+    background: #24244a;
+  }
+  .country-name {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .country-code {
+    font-size: 12px;
+    color: #6060a0;
+    margin-left: 6px;
+  }
+  .country-count {
+    font-size: 12px;
+    color: #4a4a70;
+  }
+  .btn-download {
+    background: linear-gradient(135deg, #3a5aff, #6a3aff);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .btn-download:active { opacity: 0.8; }
+  .btn-refresh {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #2a2a4a;
+    border-radius: 10px;
+    background: #14142a;
+    color: #8080a0;
+    font-size: 14px;
+    cursor: pointer;
+    margin-bottom: 16px;
+  }
+  .btn-refresh:active { background: #1e1e3a; }
+</style>
+</head>
+<body>
+  <div class="logo">🛡</div>
+  <h1>Дядя Саша VPN</h1>
+  <p class="sub">Прокси для iPhone / iPad</p>
+
+  <div class="card">
+    <div id="status" class="status loading">⏳ Загрузка серверов...</div>
+    <ul id="countryList" class="country-list"></ul>
+  </div>
+
+  <button class="btn-refresh" id="btnRefresh" onclick="loadProxies()">🔄 Обновить список</button>
+
+  <div class="card" style="text-align:center;">
+    <h2>📋 Как установить</h2>
+    <p style="font-size:13px; color:#8888a0; line-height:1.6;">
+      1. Выберите страну выше<br>
+      2. Нажмите «Скачать»<br>
+      3. Откройте Настройки → Основные → VPN и управление устройством<br>
+      4. Установите загруженный профиль<br>
+      5. Для удаления — удалите профиль там же
+    </p>
+  </div>
+
+  <p style="font-size:11px; color:#404060; text-align:center;">
+    Дядя Саша © 2026
+  </p>
+
+<script>
+const API_URL = "https://panel.proxyline.net/api/proxies/?api_key=5Jl4Kab7KP41RXxALKKbDI4wBNU1Io1HCnvdxGvt";
+
+const FLAGS = {
+  pl:"🇵🇱",kz:"🇰🇿",us:"🇺🇸",ru:"🇷🇺",ee:"🇪🇪",fi:"🇫🇮",
+  cy:"🇨🇾","in":"🇮🇳",br:"🇧🇷",it:"🇮🇹",de:"🇩🇪",fr:"🇫🇷",
+  gb:"🇬🇧",nl:"🇳🇱",ua:"🇺🇦",tr:"🇹🇷",jp:"🇯🇵",kr:"🇰🇷",
+  ca:"🇨🇦",au:"🇦🇺",sg:"🇸🇬"
+};
+const NAMES = {
+  pl:"Польша",kz:"Казахстан",us:"США",ru:"Россия",
+  ee:"Эстония",fi:"Финляндия",cy:"Кипр","in":"Индия",
+  br:"Бразилия",it:"Италия",de:"Германия",fr:"Франция",
+  gb:"Великобритания",nl:"Нидерланды",ua:"Украина",
+  tr:"Турция",jp:"Япония",kr:"Корея",ca:"Канада",
+  au:"Австралия",sg:"Сингапур"
+};
+
+let allProxies = [];
+
+async function loadProxies() {
+  const statusEl = document.getElementById("status");
+  const listEl = document.getElementById("countryList");
+  statusEl.className = "status loading";
+  statusEl.textContent = "⏳ Загрузка серверов...";
+  listEl.innerHTML = "";
+
+  try {
+    const resp = await fetch(API_URL);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    allProxies = (data.results || []).filter(p => p.ip && (p.port_http > 0 || p.port_socks5 > 0));
+
+    if (allProxies.length === 0) {
+      statusEl.className = "status error";
+      statusEl.textContent = "❌ Нет доступных серверов";
+      return;
+    }
+
+    // Group by country
+    const countries = {};
+    for (const p of allProxies) {
+      if (!countries[p.country]) countries[p.country] = [];
+      countries[p.country].push(p);
+    }
+
+    const sorted = Object.keys(countries).sort((a, b) =>
+      (NAMES[a] || a).localeCompare(NAMES[b] || b));
+
+    statusEl.className = "status ready";
+    statusEl.textContent = "✅ " + allProxies.length + " серверов, " + sorted.length + " стран";
+
+    for (const cc of sorted) {
+      const li = document.createElement("li");
+      li.className = "country-item";
+      li.innerHTML =
+        '<div>' +
+          '<span class="country-name">' + (FLAGS[cc]||"🌐") + " " + (NAMES[cc]||cc.toUpperCase()) + '</span>' +
+          '<span class="country-code">' + cc.toUpperCase() + '</span>' +
+        '</div>' +
+        '<button class="btn-download" onclick="downloadProfile(\'' + cc + '\')">⬇ Скачать</button>';
+      listEl.appendChild(li);
+    }
+  } catch (e) {
+    statusEl.className = "status error";
+    statusEl.textContent = "❌ Ошибка: " + e.message;
+  }
+}
+
+function generateMobileConfig(proxy) {
+  const host = proxy.ip;
+  const port = proxy.port_http || proxy.port_socks5;
+  const user = proxy.username || "";
+  const pass = proxy.password || "";
+  const country = (NAMES[proxy.country] || proxy.country).toUpperCase();
+  const uuid1 = crypto.randomUUID();
+  const uuid2 = crypto.randomUUID();
+
+  let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+  xml += '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n';
+  xml += '<plist version="1.0">\n<dict>\n';
+  xml += '  <key>PayloadContent</key>\n  <array>\n    <dict>\n';
+  xml += '      <key>PayloadType</key>\n      <string>com.apple.proxy.http.global</string>\n';
+  xml += '      <key>PayloadUUID</key>\n      <string>' + uuid1 + '</string>\n';
+  xml += '      <key>PayloadIdentifier</key>\n      <string>com.dyadyasasha.proxy.' + proxy.country + '</string>\n';
+  xml += '      <key>PayloadVersion</key>\n      <integer>1</integer>\n';
+  xml += '      <key>PayloadDisplayName</key>\n      <string>Proxy ' + country + '</string>\n';
+  xml += '      <key>HTTPEnable</key>\n      <integer>1</integer>\n';
+  xml += '      <key>HTTPProxy</key>\n      <string>' + host + '</string>\n';
+  xml += '      <key>HTTPPort</key>\n      <integer>' + port + '</integer>\n';
+  xml += '      <key>HTTPSEnable</key>\n      <integer>1</integer>\n';
+  xml += '      <key>HTTPSProxy</key>\n      <string>' + host + '</string>\n';
+  xml += '      <key>HTTPSPort</key>\n      <integer>' + port + '</integer>\n';
+  if (user) {
+    xml += '      <key>HTTPProxyUsername</key>\n      <string>' + user + '</string>\n';
+    xml += '      <key>HTTPProxyPassword</key>\n      <string>' + pass + '</string>\n';
+  }
+  xml += '    </dict>\n  </array>\n';
+  xml += '  <key>PayloadDisplayName</key>\n  <string>Дядя Саша VPN — ' + country + '</string>\n';
+  xml += '  <key>PayloadIdentifier</key>\n  <string>com.dyadyasasha.vpn.' + proxy.country + '</string>\n';
+  xml += '  <key>PayloadUUID</key>\n  <string>' + uuid2 + '</string>\n';
+  xml += '  <key>PayloadType</key>\n  <string>Configuration</string>\n';
+  xml += '  <key>PayloadVersion</key>\n  <integer>1</integer>\n';
+  xml += '  <key>PayloadDescription</key>\n  <string>Proxy ' + country + ' via Дядя Саша</string>\n';
+  xml += '</dict>\n</plist>';
+  return xml;
+}
+
+function downloadProfile(countryCode) {
+  const proxy = allProxies.find(p => p.country === countryCode);
+  if (!proxy) { alert("Прокси не найден"); return; }
+
+  const xml = generateMobileConfig(proxy);
+  const blob = new Blob([xml], { type: "application/x-apple-aspen-config" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "DyadyaSasha_" + countryCode.toUpperCase() + ".mobileconfig";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Load on page open
+loadProxies();
+</script>
+</body>
+</html>
